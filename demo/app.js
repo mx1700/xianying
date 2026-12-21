@@ -11,6 +11,8 @@
   const headNoteText = $('#headNoteText');
   const viewEls = Object.fromEntries($$('.view').map((el) => [el.dataset.view, el]));
   const dockButtons = $$('.dock-btn');
+  const darkQuery = typeof window.matchMedia === 'function' ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  const THEME_COLORS = { light: '#FBFBF8', dark: '#0F0F0E' };
 
   const ownerStates = {
     lock: $('#stateLock'),
@@ -45,15 +47,22 @@
     }
   }
 
+  /* 日间 / 夜间：展厅跟随系统明暗；短片是暗室，无论系统明暗都保持暗色。 */
+  function applyTone() {
+    const dark = currentView === 'video' || !!(darkQuery && darkQuery.matches);
+    const tone = dark ? 'dark' : 'light';
+    document.documentElement.dataset.tone = tone;
+    body.dataset.tone = tone;
+    themeColor.setAttribute('content', THEME_COLORS[tone]);
+  }
+
   function setView(name) {
     if (name !== 'owner' && uploadActive) cancelUpload();
     if (currentView === 'video' && name !== 'video') leaveVideo();
     currentView = name;
     for (const [key, el] of Object.entries(viewEls)) el.hidden = key !== name;
-    const dark = name === 'video';
     body.dataset.view = name;
-    body.dataset.tone = dark ? 'dark' : 'light';
-    themeColor.setAttribute('content', dark ? '#0F0F0E' : '#FBFBF8');
+    applyTone();
     updateChrome();
     window.scrollTo(0, 0);
     if (name === 'video') enterVideo();
@@ -118,6 +127,11 @@
     btn.addEventListener('click', () => go(btn.dataset.goto));
   }
   window.addEventListener('hashchange', routeFromHash);
+  if (darkQuery) {
+    const onSchemeChange = () => applyTone();
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', onSchemeChange);
+    else if (darkQuery.addListener) darkQuery.addListener(onSchemeChange);
+  }
 
   /* ───────────── 主人：解锁 ───────────── */
 

@@ -135,7 +135,8 @@ export function ViewerPage({ id }: { id: string }) {
       ? state.message.docTitle
       : '显影';
   useDocumentTitle(title);
-  useTone(state.kind === 'video' ? 'dark' : 'light');
+  // 短片是暗室放映，始终暗色；加载、图片与提示页跟随系统明暗。
+  useTone(state.kind === 'video' ? 'dark' : 'auto');
 
   if (state.kind === 'loading') {
     const label = imageProgress && imageProgress.total > 1

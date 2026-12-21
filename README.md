@@ -19,6 +19,7 @@
 - **Cloudflare R2**（`xianying-media` 桶，通过 Worker 的 R2 绑定 `MEDIA` 访问）保存密文对象
 - 短片的播放与拖动**流式加载、流式解密**：Service Worker 拦截 `<video>` 的 Range 请求，按块向 Worker 取密文，在浏览器内 AES-256-GCM 逐块解密并认证，不会先下完整段视频
 - 桌面与手机都有可拖拽的自定义进度条；图片页是白墙展厅，短片页是暗室放映
+- **日间 / 夜间自动跟随系统**（`prefers-color-scheme`，无手动开关）：浅色系统是白墙展厅；深色系统下主人页、图片查看页与提示页整体进入暖黑暗房，文案、卡片、内嵌面、按钮、空画框与地址栏主题色成套切换，系统明暗变化时页面不刷新即时跟随。短片是暗室放映，无论系统明暗始终保持暗色。照片本身不会被压暗或加滤镜
 
 ## 线上部署一览
 
@@ -111,11 +112,11 @@ pnpm local                      # http://127.0.0.1:8787 （文件系统对象存
 pnpm typecheck       # 前端与 Worker/Service Worker 两套 TS 配置
 pnpm test            # Vitest 30 项：加密格式、认证、上传/取回、到期、R2Store、边缘缓存与到期失效
 pnpm build
-pnpm test:e2e        # 真实 Chrome + 本地服务器：47 项断言
+pnpm test:e2e        # 真实 Chrome + 本地服务器：57 项断言
 pnpm test:workerd    # 可选：workerd 运行时 + 本地模拟 R2/缓存，9 项；需设置 XY_WORKERD_PASSWORD=<你的本地主人密码>
 ```
 
-- **本地真实浏览器 E2E（47 项）**：真实 Chrome、真实 WebCrypto、真实 Service Worker，9 块 8.6MB PNG 与 13 块 12.8MB、`moov` 在尾部的 60 秒 MP4。本地服务器给每个分块 GET 人为加 320ms 延迟时：开播前只请求分块 `[0, 12]`；画面出现时只请求 `[0, 1, 12]`；拖到 72% 后累计请求 `[0, 1, 2, 3, 8, 9, 12]`，没有等 13 块全部下载/解密。图片与短片下载的 SHA-256 均与上传前一致；下载复用播放密文缓存：以 Cache Storage 实际键为准，播放中已取回的密文块在下载期间不被重复请求，只新取未看过的块。模拟清空 Service Worker 内存后拖动可自动恢复；篡改某块密文后拖到对应位置会触发 GCM 认证失败并报错；iPhone Safari UA 分支走不支持提示 + 下载；390×844 触屏下进度条可拖、松手后从目标位置恢复播放。错误/缺失密钥、链接不存在、到期 410 各有提示页。
+- **本地真实浏览器 E2E（57 项）**：真实 Chrome、真实 WebCrypto、真实 Service Worker，9 块 8.6MB PNG 与 13 块 12.8MB、`moov` 在尾部的 60 秒 MP4。本地服务器给每个分块 GET 人为加 320ms 延迟时：开播前只请求分块 `[0, 12]`；画面出现时只请求分块 `[0, 1, 12]`；拖到 72% 后累计请求 `[0, 1, 2, 3, 8, 9, 12]`，没有等 13 块全部下载/解密。图片与短片下载的 SHA-256 均与上传前一致；下载复用播放密文缓存：以 Cache Storage 实际键为准，播放中已取回的密文块在下载期间不被重复请求，只新取未看过的块。模拟清空 Service Worker 内存后拖动可自动恢复；篡改某块密文后拖到对应位置会触发 GCM 认证失败并报错；iPhone Safari UA 分支走不支持提示 + 下载；390×844 触屏下进度条可拖、松手后从目标位置恢复播放。错误/缺失密钥、链接不存在、到期 410 各有提示页。日间 / 夜间 10 项：深色系统下手机与桌面主人页（锁卡、上传卡、完成卡）、图片查看页、过期与未知路径提示页的计算样式均使用暗色令牌；系统切到浅色 / 再切回深色时页面不刷新实时跟随；浅色系统下短片页仍强制为暗色。
 - **workerd 烟测（9 项）**：先 `pnpm set-password -- --local` 生成本地 `.dev.vars`，再设置 `XY_WORKERD_PASSWORD` 为你输入的本地主人密码，运行 `pnpm test:workerd`。Wrangler 在真实 workerd 运行时里启用 Worker、Static Assets 路由、本地模拟的 R2 绑定（`MEDIA`）与本地缓存 + Service Worker，验证图片/13 块短片的 R2 写入与取回、边缘缓存 MISS→HIT、流式播放/拖动、下载哈希一致。
 - **线上复验（13 项，2026-12-21）**：对 <https://xianying.mx1700.workers.dev> 用真实 Chrome 跑通：生产登录、会话 Cookie 属性、真实 R2 的图片与 13 块短片上传递增/解密查看/流式开播/拖动/再播放/下载哈希一致；开播时只见 `[0,1,12]` 分块、拖到 55% 后累计 `[0,1,6,7,12]`；刷新后一次性链接消失。测试分享随后已删除（16 个 R2 对象）。
 - `tests/fixtures/still-noise.png`（9MB）与 `tests/fixtures/clip.mp4`（12.8MB，由 `demo/assets/bloom.mp4` 循环拼成 60 秒）仅用于测试。
@@ -143,7 +144,7 @@ scripts/
   set-owner-password.mjs  交互式设置主人密码 → .dev.vars 或输出 secret 行
 public/                   favicon、_headers、robots.txt
 tests/                    30 项单元/集成（含边缘缓存）、fixtures、e2e.mjs、workerd-smoke.mjs
-demo/                     风格原型（静态 HTML；已同步去掉歪斜印章）
+demo/                     风格原型（静态 HTML；已同步去掉歪斜印章与日间 / 夜间跟随系统）
 docs/                     设计决策与正式实现截图
 wrangler.jsonc            Worker + Static Assets + R2 绑定 + vars.LINK_TTL_HOURS=168
 ```

@@ -63,7 +63,7 @@ function legacyCopy(text: string): boolean {
 }
 
 export function OwnerPage() {
-  useTone('light');
+  useTone('auto');
   useDocumentTitle('显影 · 主人暗房');
 
   const [phase, setPhase] = useState<Phase>('checking');

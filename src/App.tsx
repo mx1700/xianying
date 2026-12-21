@@ -5,7 +5,7 @@ import { MessageExhibit } from './components/MessageExhibit';
 import { useDocumentTitle, useTone } from './lib/hooks';
 
 function NotFoundPage() {
-  useTone('light');
+  useTone('auto');
   useDocumentTitle('页面不存在 · 显影');
   return (
     <MessageExhibit

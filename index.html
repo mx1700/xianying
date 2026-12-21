@@ -1,13 +1,23 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-tone="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" id="themeColor" content="#FBFBF8">
+  <meta name="color-scheme" content="light dark">
   <meta name="description" content="显影 — 端到端加密的图片与短视频分享。">
   <meta name="referrer" content="no-referrer">
   <title>显影</title>
   <link rel="icon" type="image/svg+xml" href="/seal.svg">
+  <script>
+    // 首帧前先按系统明暗定下主题，避免暗色系统下先闪一下白墙；页面挂载后由 useTone 接管并实时跟随。
+    (function () {
+      var dark = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      document.documentElement.dataset.tone = dark ? 'dark' : 'light';
+      var meta = document.getElementById('themeColor');
+      if (meta) meta.setAttribute('content', dark ? '#0F0F0E' : '#FBFBF8');
+    })();
+  </script>
 </head>
 <body data-tone="light">
   <div id="root"></div>

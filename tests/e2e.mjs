@@ -560,6 +560,160 @@ async function main() {
     await page.waitForSelector('h1:has-text("这里没有挂画。")');
     check('未知路径显示 404 风格的提示页', true);
 
+    /* ───────────── 9. 昼 / 夜自适应：自动跟随系统，暗室恒暗 ───────────── */
+    const readTheme = (p) => p.evaluate(() => {
+      const css = (sel) => {
+        const el = document.querySelector(sel);
+        return el ? getComputedStyle(el) : null;
+      };
+      const body = getComputedStyle(document.body);
+      const card = css('.card');
+      const btn = css('.btn-ink');
+      const linkBox = css('.link-box');
+      const iconBtn = css('.icon-btn');
+      const frame = css('.empty-frame');
+      const mat = css('.empty-mat');
+      const print = css('.print');
+      return {
+        htmlTone: document.documentElement.dataset.tone,
+        bodyTone: document.body.dataset.tone,
+        meta: document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+        colorScheme: getComputedStyle(document.documentElement).colorScheme,
+        bodyBg: body.backgroundColor,
+        bodyColor: body.color,
+        cardBg: card?.backgroundColor ?? null,
+        btnBg: btn?.backgroundColor ?? null,
+        btnColor: btn?.color ?? null,
+        linkBoxBg: linkBox?.backgroundColor ?? null,
+        iconBtnBg: iconBtn?.backgroundColor ?? null,
+        iconBtnColor: iconBtn?.color ?? null,
+        frameBg: frame?.backgroundColor ?? null,
+        matBg: mat?.backgroundColor ?? null,
+        printBg: print?.backgroundColor ?? null,
+      };
+    });
+    const DARK_EXPECT = {
+      htmlTone: 'dark', bodyTone: 'dark', meta: '#0F0F0E', colorScheme: 'dark',
+      bodyBg: 'rgb(15, 15, 14)', bodyColor: 'rgb(242, 238, 230)',
+      cardBg: 'rgb(23, 23, 21)', btnBg: 'rgb(242, 238, 230)', btnColor: 'rgb(23, 23, 21)',
+    };
+    const LIGHT_EXPECT = {
+      htmlTone: 'light', bodyTone: 'light', meta: '#FBFBF8', colorScheme: 'light',
+      bodyBg: 'rgb(251, 251, 248)', bodyColor: 'rgb(23, 23, 21)',
+      cardBg: 'rgb(255, 255, 255)', btnBg: 'rgb(23, 23, 21)', btnColor: 'rgb(251, 249, 244)',
+    };
+    const matches = (actual, expected) => Object.entries(expected).every(([key, value]) => actual[key] === value);
+    const diff = (actual, expected) => Object.fromEntries(Object.entries(expected).filter(([key, value]) => actual[key] !== value).map(([key, value]) => [key, `${actual[key]} ≠ ${value}`]));
+
+    // 9a. 手机尺寸、系统深色、未登录：主人页锁定卡自动进入夜间；系统切换时实时跟随，无需刷新。
+    const darkGuestCtx = await browser.newContext({
+      viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'zh-CN', colorScheme: 'dark',
+    });
+    const darkGuest = await darkGuestCtx.newPage();
+    attach(darkGuest, 'theme-dark-owner-lock');
+    await darkGuest.goto(base + '/');
+    await darkGuest.waitForSelector('#ownerPass');
+    await darkGuest.waitForTimeout(500);
+    const darkLock = await readTheme(darkGuest);
+    check('系统深色时主人页自动为夜间模式（首帧令牌、卡片、输入主按钮与地址栏主题色）', matches(darkLock, DARK_EXPECT), JSON.stringify(diff(darkLock, DARK_EXPECT)));
+    await shot(darkGuest, 'dark-mobile-owner-lock.png');
+
+    await darkGuest.emulateMedia({ colorScheme: 'light' });
+    await darkGuest.waitForFunction(() => document.body.dataset.tone === 'light');
+    await darkGuest.waitForTimeout(500);
+    const liveLight = await readTheme(darkGuest);
+    check('系统切到浅色：页面不刷新即实时回到白墙展厅', matches(liveLight, LIGHT_EXPECT), JSON.stringify(diff(liveLight, LIGHT_EXPECT)));
+
+    await darkGuest.emulateMedia({ colorScheme: 'dark' });
+    await darkGuest.waitForFunction(() => document.body.dataset.tone === 'dark');
+    await darkGuest.waitForTimeout(500);
+    const liveDark = await readTheme(darkGuest);
+    check('系统再切回深色：页面不刷新即实时回到夜间模式', matches(liveDark, DARK_EXPECT), JSON.stringify(diff(liveDark, DARK_EXPECT)));
+    await darkGuestCtx.close();
+
+    // 9b. 桌面深色、已解锁：上传卡 → 上传中 → 完成卡全部走暗色令牌；完成卡上再切换一次系统色。
+    const darkOwnerCtx = await browser.newContext({
+      viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: 'dark', storageState: await ownerCtx.storageState(),
+    });
+    const darkOwner = await darkOwnerCtx.newPage();
+    attach(darkOwner, 'theme-dark-owner');
+    await darkOwner.goto(base + '/');
+    await darkOwner.waitForSelector('text=选这一帧上墙。', { timeout: 10000 });
+    await darkOwner.waitForTimeout(500);
+    const darkUpload = await readTheme(darkOwner);
+    check('系统深色时已解锁的上传卡自动为夜间模式', matches(darkUpload, DARK_EXPECT), JSON.stringify(diff(darkUpload, DARK_EXPECT)));
+    await shot(darkOwner, 'dark-owner-upload.png');
+
+    await darkOwner.setInputFiles('input[type=file]', stillPath);
+    await darkOwner.waitForSelector('.uploading', { timeout: 15000 });
+    await darkOwner.waitForSelector('text=已经挂上墙了。', { timeout: 30000 });
+    await darkOwner.waitForTimeout(300);
+    const darkImageLink = (await darkOwner.locator('.share-link').innerText()).trim();
+    const darkSent = await readTheme(darkOwner);
+    const darkSentOk = matches(darkSent, DARK_EXPECT)
+      && darkSent.linkBoxBg === 'rgb(12, 12, 11)'
+      && darkSent.iconBtnBg === 'rgb(242, 238, 230)' && darkSent.iconBtnColor === 'rgb(23, 23, 21)';
+    check('夜间模式的上传完成卡：分享链接内嵌面与复制按钮使用暗色配套令牌', darkSentOk, JSON.stringify({ linkBoxBg: darkSent.linkBoxBg, iconBtnBg: darkSent.iconBtnBg, iconBtnColor: darkSent.iconBtnColor }));
+    await shot(darkOwner, 'dark-owner-sent.png');
+
+    await darkOwner.emulateMedia({ colorScheme: 'light' });
+    await darkOwner.waitForFunction(() => document.body.dataset.tone === 'light');
+    await darkOwner.waitForTimeout(500);
+    const sentLiveLight = await readTheme(darkOwner);
+    const sentLiveLightOk = matches(sentLiveLight, LIGHT_EXPECT)
+      && sentLiveLight.linkBoxBg === 'rgb(247, 246, 242)'
+      && sentLiveLight.iconBtnBg === 'rgb(23, 23, 21)' && sentLiveLight.iconBtnColor === 'rgb(251, 249, 244)';
+    check('完成卡停留期间系统切到浅色：卡片、内嵌面与复制按钮实时换回日间配色', sentLiveLightOk, JSON.stringify({ linkBoxBg: sentLiveLight.linkBoxBg, iconBtnBg: sentLiveLight.iconBtnBg, iconBtnColor: sentLiveLight.iconBtnColor }));
+    await darkOwnerCtx.close();
+
+    // 9c. 系统深色下的图片查看页与提示页。
+    const darkViewCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: 'dark' });
+    const darkView = await darkViewCtx.newPage();
+    attach(darkView, 'theme-dark-viewer');
+    await darkView.goto(darkImageLink);
+    await darkView.waitForSelector('.view-photo img.print', { timeout: 20000 });
+    await darkView.waitForTimeout(500);
+    const darkImg = await readTheme(darkView);
+    const darkImgDims = await darkView.evaluate(() => {
+      const img = document.querySelector('.view-photo img.print');
+      return { nw: img.naturalWidth, nh: img.naturalHeight };
+    });
+    check('系统深色时图片查看页为夜间展厅，照片本身正常解密显示、不被压暗', matches(darkImg, { ...DARK_EXPECT, cardBg: null, btnBg: null, btnColor: null })
+      && darkImg.printBg === 'rgb(27, 27, 25)' && darkImgDims.nw === 2000 && darkImgDims.nh === 1500,
+    JSON.stringify({ tone: darkImg.htmlTone, bg: darkImg.bodyBg, printBg: darkImg.printBg, ...darkImgDims }));
+    await shot(darkView, 'dark-image.png');
+
+    // 第 3 节已把原图片分享的清单改成过期；这里沿用那条真实过期的链接检查提示页。
+    await darkView.goto(imageLink);
+    await darkView.waitForSelector('h1:has-text("这一帧已经收起。")');
+    await darkView.waitForTimeout(500);
+    const darkNotice = await readTheme(darkView);
+    const darkNoticeOk = matches(darkNotice, { ...DARK_EXPECT, cardBg: null, btnBg: null, btnColor: null })
+      && darkNotice.frameBg === 'rgb(23, 23, 21)' && darkNotice.matBg === 'rgb(12, 12, 11)';
+    check('系统深色时过期空画框提示页自动为夜间模式', darkNoticeOk, JSON.stringify({ frameBg: darkNotice.frameBg, matBg: darkNotice.matBg, tone: darkNotice.htmlTone, bg: darkNotice.bodyBg }));
+    await shot(darkView, 'dark-expired.png');
+
+    await darkView.goto(base + '/no-such-page');
+    await darkView.waitForSelector('h1:has-text("这里没有挂画。")');
+    await darkView.waitForTimeout(300);
+    const darkNotFound = await readTheme(darkView);
+    check('系统深色时未知路径提示页同样跟随系统为夜间模式', darkNotFound.htmlTone === 'dark' && darkNotFound.bodyTone === 'dark' && darkNotFound.meta === '#0F0F0E' && darkNotFound.bodyBg === 'rgb(15, 15, 14)', JSON.stringify({ htmlTone: darkNotFound.htmlTone, bodyTone: darkNotFound.bodyTone, bg: darkNotFound.bodyBg }));
+    await darkViewCtx.close();
+
+    // 9d. 反例：短片是暗室放映，系统为浅色时必须仍然是暗色，不能被自动模式拉回白墙。
+    const lightVideoCtx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'zh-CN', colorScheme: 'light' });
+    const lightVideo = await lightVideoCtx.newPage();
+    attach(lightVideo, 'theme-light-video');
+    await lightVideo.goto(videoLink);
+    await lightVideo.waitForSelector('#player video', { timeout: 15000 });
+    await lightVideo.waitForTimeout(300);
+    const forcedDark = await readTheme(lightVideo);
+    const forcedDarkOk = forcedDark.htmlTone === 'dark' && forcedDark.bodyTone === 'dark'
+      && forcedDark.meta === '#0F0F0E' && forcedDark.colorScheme === 'dark'
+      && forcedDark.bodyBg === 'rgb(15, 15, 14)';
+    check('系统为浅色时短片暗室仍强制暗色（html / body / 主题色一致）', forcedDarkOk, JSON.stringify({ htmlTone: forcedDark.htmlTone, bodyTone: forcedDark.bodyTone, meta: forcedDark.meta, bg: forcedDark.bodyBg }));
+    await lightVideoCtx.close();
+
     await ownerCtx.close();
   } finally {
     if (browser) await browser.close().catch(() => {});
