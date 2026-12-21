@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.local-data/
+.wrangler/
+test-results/
+playwright-report/
+*.log
+*.pem
+*.key
+*.secret

@@ -1,0 +1,35 @@
+{
+  "name": "xianying",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "显影 — 端到端加密的图片与短视频分享（Cloudflare Workers + R2）",
+  "scripts": {
+    "build": "vite build && vite build --config vite.sw.config.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.worker.json --noEmit",
+    "test": "vitest run",
+    "test:e2e": "node tests/e2e.mjs",
+    "test:workerd": "node tests/workerd-smoke.mjs",
+    "local": "tsx scripts/local-server.ts",
+    "set-password": "node scripts/set-owner-password.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/noto-sans-sc": "^5.3.2",
+    "@fontsource-variable/noto-serif-sc": "^5.3.2",
+    "lucide-react": "^1.94.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "playwright-core": "^1.66.0",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.0",
+    "vite": "^7.1.0",
+    "vitest": "^3.2.0",
+    "wrangler": "^4.0.0"
+  }
+}

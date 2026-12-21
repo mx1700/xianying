@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <rect width="64" height="64" rx="11" fill="#BF3B2B"/>
+  <rect x="5" y="5" width="54" height="54" rx="8" fill="none" stroke="#FBF3EE" stroke-opacity=".35" stroke-width="2"/>
+  <text x="32" y="45" text-anchor="middle" font-family="Noto Serif SC, Source Han Serif SC, Songti SC, STSong, SimSun, serif" font-size="38" font-weight="600" fill="#FBF3EE">显</text>
+</svg>
